@@ -2,14 +2,23 @@ locals {
 
   remote_command_list = length(var.remote_command_list) > 0 ? var.remote_command_list : var.default_remote_command_list[var.kubernetes_distribution]
 
+  # A bare name lands in ~/.kube/. Absolute paths ("/..."), relative paths
+  # ("./...") and already expanded home paths ("~/...") are used as given; the
+  # "~/" case is pathexpanded so the home directory is not prefixed twice.
   kubeconfig_file_path = (var.kubeconfig_save_file ? var.kubeconfig_file_path != null ?
-    startswith(var.kubeconfig_file_path, "/") || startswith(var.kubeconfig_file_path, "./") ?
-    var.kubeconfig_file_path :
+    (startswith(var.kubeconfig_file_path, "/") ||
+      startswith(var.kubeconfig_file_path, "./") ||
+    startswith(var.kubeconfig_file_path, "~/")) ?
+    pathexpand(var.kubeconfig_file_path) :
     pathexpand("~/.kube/${var.kubeconfig_file_path}") :
   pathexpand("~/.kube/${var.remote_host}-${random_integer.file_sfx.result}") : "")
 
   _master_nodes        = length(var.kubernetes_master_nodes) > 0 ? var.kubernetes_master_nodes : [var.remote_host]
   _master_nodes_joined = join(";", [for node in local._master_nodes : "https://${node}:6443"])
+
+  # private_key_path wins over the inline private_key. Exactly one of both must
+  # be set; the precondition on ssh_sensitive_resource enforces that.
+  _ssh_private_key = var.private_key_path != null ? file(pathexpand(var.private_key_path)) : var.private_key
 
   _kubeconfig_decoded = yamldecode(ssh_sensitive_resource.kubeconfig.result)
 
@@ -70,11 +79,18 @@ resource "ssh_sensitive_resource" "kubeconfig" {
 
   host        = var.remote_host
   user        = var.remote_user
-  private_key = var.private_key
+  private_key = local._ssh_private_key
 
-  timeout = "5m"
+  timeout = var.timeout
 
   commands = local.remote_command_list
+
+  lifecycle {
+    precondition {
+      condition     = (var.private_key == null) != (var.private_key_path == null)
+      error_message = "Set exactly one of private_key (inline SSH key content) or private_key_path (path to a local key file), not both and not none."
+    }
+  }
 
 }
 
