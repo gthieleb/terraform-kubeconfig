@@ -9,6 +9,14 @@ and can store the result locally with mode `0600`.
 - Terraform or OpenTofu `>= 1.2` (the module uses `lifecycle.precondition`)
 - Provider `loafoe/ssh` `2.7.0` (declared in `provider.tf`)
 
+## The SSH key is stored in the Terraform state
+
+**Both inputs put the private key content into the Terraform state.** With
+`private_key` the content goes straight in; with `private_key_path` the module
+reads the file and passes its content to the provider, so the content is
+recorded there too. The file path itself is no protection. Use an encrypted,
+access-restricted state backend in both cases, and treat the state like the key.
+
 ## Usage
 
 Inline SSH key, everything else on defaults:
@@ -47,18 +55,19 @@ module "kubeconfig" {
 ```
 
 `private_key` and `private_key_path` are mutually exclusive: exactly one must be
-set. If `private_key_path` is set, the file content is used as the key and it
-wins over `private_key` in the implementation; however, a precondition fails the
-plan when both are set, so the precedence never applies in a valid call. This
-keeps the module deterministic instead of silently picking one of two keys.
+set. A precondition fails the plan otherwise. An empty string counts as not set,
+so a tfvars value or environment variable that is present but empty cannot be
+mistaken for a key.
 
 ## Why the default commands use `sudo`
 
 `/etc/rancher/k3s/k3s.yaml` and `/etc/rancher/rke2/rke2.yaml` are readable by
 `root` only. Without `sudo`, reading the file fails for every SSH user other
 than `root`, so both built-in commands (`k3s` and `rke2`) use `sudo cat`. The
-SSH user therefore needs passwordless sudo (or `root` itself); override
-`remote_command_list` when your setup differs.
+SSH user therefore needs passwordless `sudo` on the node. The module does not
+fall back to a plain `cat`, because a fallback would hide the real error and
+read twice. On images without `sudo` (for example a `root`-only minimal image)
+override `remote_command_list` with `cat /etc/rancher/...`.
 
 The defaults keep `cloud-init status --wait` in front of the read. It costs
 nothing on a running node and makes a fresh node wait until cloud-init has
@@ -100,7 +109,7 @@ produced `~/.kube/~/.kube/hcloud-k3s-zwischenloesung.yaml`.
 | `retry_delay` | `string` | `null` | Pause between SSH retries as a Go duration string; `null` keeps the provider default (`10s`). |
 | `remote_host` | `string` | – | Kubernetes master node to pull the kubeconfig from. |
 | `remote_user` | `string` | `"rancher"` | SSH user on the master node. |
-| `remote_port` | `string` | `22` | SSH port on the master node, passed to the provider as `port`. |
+| `remote_port` | `string` | `"22"` | SSH port on the master node, passed to the provider as `port`. |
 | `remote_command_list` | `list(string)` | `[]` | Custom commands; empty means the defaults for `kubernetes_distribution`. |
 | `kubernetes_distribution` | `string` | `"k3s"` | Selects the default command list (`k3s` or `rke2`). |
 | `default_remote_command_list` | `map(list(string))` | see `variables.tf` | Default commands per distribution. |

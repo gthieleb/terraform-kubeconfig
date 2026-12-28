@@ -16,9 +16,19 @@ locals {
   _master_nodes        = length(var.kubernetes_master_nodes) > 0 ? var.kubernetes_master_nodes : [var.remote_host]
   _master_nodes_joined = join(";", [for node in local._master_nodes : "https://${node}:6443"])
 
-  # private_key_path wins over the inline private_key. Exactly one of both must
-  # be set; the precondition on ssh_sensitive_resource enforces that.
-  _ssh_private_key = var.private_key_path != null ? file(pathexpand(var.private_key_path)) : var.private_key
+  # An empty string (a tfvars value or environment variable that is present but
+  # empty) counts as "not set".
+  _private_key_set      = var.private_key != null && var.private_key != ""
+  _private_key_path_set = var.private_key_path != null && var.private_key_path != ""
+
+  # Exactly one of both must be set; the precondition on ssh_sensitive_resource
+  # enforces that. The key file is only read when the path is the single valid
+  # source, so an invalid path cannot hide the precondition's message.
+  _ssh_private_key = (
+    local._private_key_path_set && !local._private_key_set
+    ) ? file(pathexpand(var.private_key_path)) : (
+    local._private_key_set && !local._private_key_path_set ? var.private_key : null
+  )
 
   _kubeconfig_decoded = yamldecode(ssh_sensitive_resource.kubeconfig.result)
 
@@ -79,7 +89,7 @@ resource "ssh_sensitive_resource" "kubeconfig" {
 
   host        = var.remote_host
   user        = var.remote_user
-  port        = tostring(var.remote_port)
+  port        = var.remote_port
   private_key = local._ssh_private_key
 
   timeout     = var.timeout
@@ -89,8 +99,8 @@ resource "ssh_sensitive_resource" "kubeconfig" {
 
   lifecycle {
     precondition {
-      condition     = (var.private_key == null) != (var.private_key_path == null)
-      error_message = "Set exactly one of private_key (inline SSH key content) or private_key_path (path to a local key file), not both and not none."
+      condition     = local._private_key_set != local._private_key_path_set
+      error_message = "Set exactly one of private_key (inline SSH key content) or private_key_path (path to a local key file), not both and not none. Empty strings count as not set."
     }
   }
 

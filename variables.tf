@@ -47,7 +47,7 @@ variable "remote_user" {
 variable "remote_port" {
   type        = string
   description = "SSH port on the Kubernetes master node."
-  default     = 22
+  default     = "22"
 }
 
 variable "retry_delay" {
