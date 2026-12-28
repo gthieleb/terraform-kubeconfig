@@ -64,6 +64,16 @@ The defaults keep `cloud-init status --wait` in front of the read. It costs
 nothing on a running node and makes a fresh node wait until cloud-init has
 finished, so the config file is guaranteed to exist.
 
+## SSH connection
+
+`remote_port` is passed to the provider as `port`, so a master node on a
+non-default SSH port is reachable. Before this was wired up, the input was
+accepted but ignored and the provider always used port 22.
+
+`timeout` limits the whole command, `retry_delay` the pause between retries;
+the provider retries until `timeout` is reached. `retry_delay = null` keeps the
+provider default of ten seconds.
+
 ## Kubeconfig path handling
 
 A value without a leading `/`, `./` or `~/` is treated as a bare file name and
@@ -87,9 +97,10 @@ produced `~/.kube/~/.kube/hcloud-k3s-zwischenloesung.yaml`.
 | `private_key` | `string` | `null` | SSH key as inline PEM content. Set either this or `private_key_path`. |
 | `private_key_path` | `string` | `null` | Path to a local file holding the SSH private key. Set either this or `private_key`. |
 | `timeout` | `string` | `"5m"` | Timeout for the remote SSH command, as a Go duration string (`5m`, `90s`, ...). |
+| `retry_delay` | `string` | `null` | Pause between SSH retries as a Go duration string; `null` keeps the provider default (`10s`). |
 | `remote_host` | `string` | – | Kubernetes master node to pull the kubeconfig from. |
 | `remote_user` | `string` | `"rancher"` | SSH user on the master node. |
-| `remote_port` | `string` | `22` | SSH port on the master node. |
+| `remote_port` | `string` | `22` | SSH port on the master node, passed to the provider as `port`. |
 | `remote_command_list` | `list(string)` | `[]` | Custom commands; empty means the defaults for `kubernetes_distribution`. |
 | `kubernetes_distribution` | `string` | `"k3s"` | Selects the default command list (`k3s` or `rke2`). |
 | `default_remote_command_list` | `map(list(string))` | see `variables.tf` | Default commands per distribution. |

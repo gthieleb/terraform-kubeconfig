@@ -45,8 +45,15 @@ variable "remote_user" {
 }
 
 variable "remote_port" {
-  type    = string
-  default = 22
+  type        = string
+  description = "SSH port on the Kubernetes master node."
+  default     = 22
+}
+
+variable "retry_delay" {
+  type        = string
+  description = "Wait between SSH retries, as a Go duration string. The provider retries until timeout; null keeps its default of \"10s\"."
+  default     = null
 }
 
 variable "remote_command_list" {

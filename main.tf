@@ -79,9 +79,11 @@ resource "ssh_sensitive_resource" "kubeconfig" {
 
   host        = var.remote_host
   user        = var.remote_user
+  port        = tostring(var.remote_port)
   private_key = local._ssh_private_key
 
-  timeout = var.timeout
+  timeout     = var.timeout
+  retry_delay = var.retry_delay
 
   commands = local.remote_command_list
 
