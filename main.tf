@@ -12,7 +12,7 @@ locals {
   _master_nodes_joined = join(";", [for node in local._master_nodes : "https://${node}:6443"])
 
   _kubeconfig_decoded = yamldecode(ssh_sensitive_resource.kubeconfig.result)
-  
+
   # Apply server replacement if needed
   # We're using the first cluster entry as that's the standard for k3s/rke2 kubeconfig files
   # which typically only have one cluster defined. Both k3s and rke2 generate kubeconfig files
@@ -26,7 +26,7 @@ locals {
       })
     ] : local._kubeconfig_decoded.clusters
   }) : local._kubeconfig_decoded
-  
+
   # Apply context name changes if needed
   # We're adding a new named context rather than renaming the existing one.
   # This approach has several benefits:
@@ -42,14 +42,14 @@ locals {
         local._kubeconfig_with_server.contexts,
         [
           {
-            name = var.kubeconfig_context_name
+            name    = var.kubeconfig_context_name
             context = local._kubeconfig_with_server.contexts[0].context
           }
         ]
       ) : local._kubeconfig_with_server.contexts
     })
   ) : local._kubeconfig_with_server
-  
+
   kubeconfig_content = yamlencode(local._kubeconfig_with_context)
 }
 
