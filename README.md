@@ -14,8 +14,12 @@ and can store the result locally with mode `0600`.
 **Both inputs put the private key content into the Terraform state.** With
 `private_key` the content goes straight in; with `private_key_path` the module
 reads the file and passes its content to the provider, so the content is
-recorded there too. The file path itself is no protection. Use an encrypted,
-access-restricted state backend in both cases, and treat the state like the key.
+recorded there too. The file path itself is no protection. `bastion_private_key`
+lands in the state the same way. Use an encrypted, access-restricted state
+backend in both cases, and treat the state like the key.
+
+The key file has to exist until after `destroy`, because the local value is
+evaluated then as well; deleting or renaming it early makes the clean-up fail.
 
 ## Usage
 
@@ -71,7 +75,8 @@ override `remote_command_list` with `cat /etc/rancher/...`.
 
 The defaults keep `cloud-init status --wait` in front of the read. It costs
 nothing on a running node and makes a fresh node wait until cloud-init has
-finished, so the config file is guaranteed to exist.
+finished. It does not wait for k3s or rke2 to be installed, so a node that is
+still installing fails and the run has to be repeated.
 
 ## SSH connection
 
